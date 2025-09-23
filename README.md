@@ -8,6 +8,7 @@ A decentralized marketplace for generating, verifying, and trading carbon credit
 - ✅ **Verification System**: Verified third-party validation of environmental projects
 - 🪙 **Credit Minting**: Generate verifiable carbon credits from completed projects
 - 🛒 **P2P Marketplace**: Direct peer-to-peer trading of carbon credits
+- 🔒 **Carbon Credit Staking**: Stake credits to earn rewards and support long-term sustainability
 - 🔥 **Credit Retirement**: Permanently retire credits to offset carbon footprint
 - 📊 **Analytics**: Track project stats and user portfolios
 
@@ -82,7 +83,39 @@ Purchase credits from marketplace:
 (contract-call? .Carboncredit buy-credits u1 u10)
 ```
 
-### 6. Retire Credits 🔥
+### 6. Stake Credits 🔒
+
+Stake credits to earn rewards:
+
+```clarity
+(contract-call? .CarbonStaking stake-credits u1 u100)
+```
+
+### 7. Claim Staking Rewards 💰
+
+Claim accumulated staking rewards:
+
+```clarity
+(contract-call? .CarbonStaking claim-rewards u1)
+```
+
+### 8. Compound Staking Rewards 📈
+
+Reinvest rewards back into staking:
+
+```clarity
+(contract-call? .CarbonStaking compound-rewards u1)
+```
+
+### 9. Unstake Credits 🔓
+
+Withdraw staked credits after lock period:
+
+```clarity
+(contract-call? .CarbonStaking unstake-credits u1 u50)
+```
+
+### 10. Retire Credits 🔥
 
 Permanently retire credits to offset emissions:
 
@@ -109,6 +142,14 @@ Permanently retire credits to offset emissions:
 ### User Portfolio
 - `get-user-portfolio(user)` - Get user's complete portfolio
 
+### Staking Pools
+- `get-pool-info(pool-id)` - Get staking pool details
+- `get-pool-stats(pool-id)` - Get pool statistics and metrics
+- `get-user-position(pool-id, user)` - Get user's position in specific pool
+- `get-user-stats(pool-id, user)` - Get comprehensive user staking stats
+- `calculate-pending-rewards(pool-id, user)` - Calculate pending reward amount
+- `get-total-pools()` - Get total number of staking pools
+
 ## 🏗️ Smart Contract Architecture
 
 ### Core Components
@@ -117,7 +158,8 @@ Permanently retire credits to offset emissions:
 2. **Verifiers**: Trusted third parties who validate projects
 3. **Credits**: Fungible tokens representing verified carbon offsets
 4. **Marketplace**: P2P trading platform for credit exchange
-5. **Retirement**: Permanent burning of credits for offset claims
+5. **Staking Pools**: Time-locked reward pools for long-term credit holders
+6. **Retirement**: Permanent burning of credits for offset claims
 
 ### Token Standard
 

@@ -29,6 +29,7 @@
 (define-constant ERR-SELF-TRANSFER (err u108))
 (define-constant ERR-PROJECT-ALREADY-EXISTS (err u109))
 (define-constant ERR-INVALID-VERIFICATION (err u110))
+(define-constant ERR-IMPACT-NOT-MEASURED (err u111))
 
 (define-data-var token-name (string-ascii 32) "Carbon Credit")
 (define-data-var token-symbol (string-ascii 32) "CC")
@@ -72,6 +73,16 @@
 (define-map verified-verifiers
   { verifier: principal }
   { active: bool, reputation-score: uint }
+)
+
+(define-map project-impact-data
+  { project-id: uint }
+  {
+    has-impact-measurement: bool,
+    verified-co2-reduced: uint,
+    impact-multiplier: uint,
+    last-impact-update: uint
+  }
 )
 
 (define-public (add-verifier (verifier principal))
@@ -119,21 +130,25 @@
 
 (define-public (mint-credits (project-id uint) (amount uint))
   (let ((project (unwrap! (map-get? projects { project-id: project-id }) ERR-PROJECT-NOT-FOUND))
-        (current-balance (default-to u0 (get balance (map-get? project-credits { project-id: project-id, owner: tx-sender })))))
+        (current-balance (default-to u0 (get balance (map-get? project-credits { project-id: project-id, owner: tx-sender }))))
+        (impact-data (map-get? project-impact-data { project-id: project-id }))
+        (impact-verified (default-to false (get has-impact-measurement impact-data)))
+        (impact-multiplier (default-to u100 (get impact-multiplier impact-data)))
+        (adjusted-amount (/ (* amount impact-multiplier) u100)))
     (asserts! (is-eq (get owner project) tx-sender) ERR-NOT-TOKEN-OWNER)
     (asserts! (get verified project) ERR-PROJECT-NOT-VERIFIED)
     (asserts! (> amount u0) ERR-INVALID-AMOUNT)
-    (asserts! (<= (+ (get credits-issued project) amount) (get total-capacity project)) ERR-INVALID-AMOUNT)
-    (try! (ft-mint? carbon-credit amount tx-sender))
+    (asserts! (<= (+ (get credits-issued project) adjusted-amount) (get total-capacity project)) ERR-INVALID-AMOUNT)
+    (try! (ft-mint? carbon-credit adjusted-amount tx-sender))
     (map-set project-credits 
       { project-id: project-id, owner: tx-sender }
-      { balance: (+ current-balance amount) }
+      { balance: (+ current-balance adjusted-amount) }
     )
     (map-set projects 
       { project-id: project-id }
-      (merge project { credits-issued: (+ (get credits-issued project) amount) })
+      (merge project { credits-issued: (+ (get credits-issued project) adjusted-amount) })
     )
-    (ok amount)
+    (ok adjusted-amount)
   )
 )
 
@@ -321,8 +336,30 @@
   (let ((total-balance (ft-get-balance carbon-credit user)))
     {
       total-credits: total-balance,
-      total-value: total-balance
+      total-value: total-balance,
+      liquid-balance: total-balance
     }
+  )
+)
+
+(define-read-only (get-project-impact-data (project-id uint))
+  (map-get? project-impact-data { project-id: project-id })
+)
+
+(define-read-only (get-enhanced-project-stats (project-id uint))
+  (match (map-get? projects { project-id: project-id })
+    project 
+    (let ((impact-data (map-get? project-impact-data { project-id: project-id })))
+      (some {
+        credits-issued: (get credits-issued project),
+        capacity-remaining: (- (get total-capacity project) (get credits-issued project)),
+        utilization-rate: (/ (* (get credits-issued project) u100) (get total-capacity project)),
+        has-impact-verification: (default-to false (get has-impact-measurement impact-data)),
+        verified-co2-reduced: (default-to u0 (get verified-co2-reduced impact-data)),
+        impact-multiplier: (default-to u100 (get impact-multiplier impact-data))
+      })
+    )
+    none
   )
 )
 
@@ -358,6 +395,22 @@
     (map-set marketplace-listings 
       { listing-id: listing-id }
       (merge listing { price-per-credit: new-price })
+    )
+    (ok true)
+  )
+)
+
+(define-public (update-project-impact (project-id uint) (verified-co2-reduced uint) (impact-multiplier uint))
+  (let ((project (unwrap! (map-get? projects { project-id: project-id }) ERR-PROJECT-NOT-FOUND)))
+    (asserts! (is-eq tx-sender CONTRACT-OWNER) ERR-OWNER-ONLY)
+    (map-set project-impact-data
+      { project-id: project-id }
+      {
+        has-impact-measurement: true,
+        verified-co2-reduced: verified-co2-reduced,
+        impact-multiplier: impact-multiplier,
+        last-impact-update: stacks-block-height
+      }
     )
     (ok true)
   )
